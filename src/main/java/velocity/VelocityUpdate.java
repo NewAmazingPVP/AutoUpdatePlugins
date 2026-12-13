@@ -96,11 +96,12 @@ public final class VelocityUpdate {
         periodUpdatePlugins();
         CommandManager commandManager = proxy.getCommandManager();
         CommandMeta updateMeta = commandManager.metaBuilder("update").plugin(this).build();
-        commandManager.register(updateMeta, new UpdateCommand());
+        AupCommand aup = new AupCommand(pluginUpdater, myFile, cfgMgr, this::reloadPluginConfig, this::runInstallAllWithRestart, task -> proxy.getScheduler().buildTask(this, task).schedule());
+        commandManager.register(updateMeta, new UpdateCommand(aup));
 
         // Proxy-only names avoid shadowing the backend server's /aup command for connected players.
         CommandMeta aupMeta = commandManager.metaBuilder("vaup").aliases("aupv", "autoupdateplugins-velocity").plugin(this).build();
-        commandManager.register(aupMeta, new AupCommand(pluginUpdater, myFile, cfgMgr, this::reloadPluginConfig, this::runInstallAllWithRestart, task -> proxy.getScheduler().buildTask(this, task).schedule()));
+        commandManager.register(aupMeta, aup);
     }
 
     private void configureRollback() {
@@ -668,6 +669,30 @@ public final class VelocityUpdate {
 
 
     public class UpdateCommand implements SimpleCommand {
+        private final AupCommand listCommands;
+
+        UpdateCommand(AupCommand listCommands) {
+            this.listCommands = listCommands;
+        }
+
+        @Override
+        public java.util.List<String> suggest(Invocation invocation) {
+            java.util.List<String> completions = new java.util.ArrayList<>();
+            String[] args = invocation.arguments();
+            if (!listCommands.hasPermission(invocation)) {
+                return completions;
+            }
+            if (args.length <= 1) {
+                String current = args.length == 0 ? "" : args[0].toLowerCase(java.util.Locale.ROOT);
+                for (String sub : new String[]{"add", "remove", "enable", "disable"}) {
+                    if (sub.startsWith(current)) completions.add(sub);
+                }
+            } else if (args.length == 2 && !"add".equalsIgnoreCase(args[0])) {
+                return listCommands.suggest(invocation);
+            }
+            return completions;
+        }
+
         @Override
         public boolean hasPermission(final Invocation invocation) {
             return invocation.source().hasPermission("autoupdateplugins.update");
@@ -676,6 +701,20 @@ public final class VelocityUpdate {
         @Override
         public void execute(Invocation invocation) {
             CommandSource source = invocation.source();
+            String[] args = invocation.arguments();
+            if (args.length > 0) {
+                String sub = args[0].toLowerCase(java.util.Locale.ROOT);
+                boolean valid = "add".equals(sub) ? args.length >= 3
+                        : java.util.Arrays.asList("remove", "enable", "disable").contains(sub) && args.length == 2;
+                if (!valid) {
+                    source.sendMessage(Component.text("Usage: /update [add <name> <link> | remove <name> | enable <name> | disable <name>]").color(NamedTextColor.RED));
+                } else if (!listCommands.hasPermission(invocation)) {
+                    source.sendMessage(Component.text("You don't have permission to use this command.").color(NamedTextColor.RED));
+                } else {
+                    listCommands.execute(invocation);
+                }
+                return;
+            }
             if (pluginUpdater.isUpdating()) {
                 source.sendMessage(Component.text("An update is already in progress. Please wait.").color(NamedTextColor.RED));
                 return;

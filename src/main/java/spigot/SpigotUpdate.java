@@ -1,5 +1,7 @@
 package spigot;
 
+import java.util.Arrays;
+import org.bukkit.command.TabCompleter;
 import common.*;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -59,9 +61,11 @@ public final class SpigotUpdate extends JavaPlugin {
                 () -> cfgMgr.getString("updates.key"), this::serverPlatform);
         getServer().getPluginManager().registerEvents(aupGui, this);
         periodUpdatePlugins();
-        getCommand("update").setExecutor(new UpdateCommand());
+        AupCommand aup = new AupCommand(pluginUpdater, myFile, config, () -> cfgMgr.getString("updates.key"), cfgMgr, this::reloadPluginConfig, this::runInstallAllWithRestart, task -> Bukkit.getScheduler().runTask(this, task), aupGui);
+        UpdateCommand update = new UpdateCommand(aup);
+        getCommand("update").setExecutor(update);
+        getCommand("update").setTabCompleter(update);
         if (getCommand("aup") != null) {
-            AupCommand aup = new AupCommand(pluginUpdater, myFile, config, () -> cfgMgr.getString("updates.key"), cfgMgr, this::reloadPluginConfig, this::runInstallAllWithRestart, task -> Bukkit.getScheduler().runTask(this, task), aupGui);
             getCommand("aup").setExecutor(aup);
             getCommand("aup").setTabCompleter(aup);
         }
@@ -544,10 +548,26 @@ public final class SpigotUpdate extends JavaPlugin {
         }
     }
 
-    public class UpdateCommand implements CommandExecutor {
+    public class UpdateCommand implements CommandExecutor, TabCompleter {
+
+        private final AupCommand listCommands;
+
+        UpdateCommand(AupCommand listCommands) {
+            this.listCommands = listCommands;
+        }
 
         @Override
         public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+            if (args.length > 0) {
+                String sub = args[0].toLowerCase(Locale.ROOT);
+                boolean valid = "add".equals(sub) ? args.length >= 3
+                        : Arrays.asList("remove", "enable", "disable").contains(sub) && args.length == 2;
+                if (valid) {
+                    return listCommands.onCommand(sender, command, label, args);
+                }
+                sender.sendMessage(ChatColor.RED + "Usage: /update [add <name> <link> | remove <name> | enable <name> | disable <name>]");
+                return true;
+            }
             if (pluginUpdater.isUpdating()) {
                 sender.sendMessage(ChatColor.RED + "An update is already in progress. Please wait.");
                 return true;
@@ -555,6 +575,22 @@ public final class SpigotUpdate extends JavaPlugin {
             runConfiguredUpdateWithRestart();
             sender.sendMessage(ChatColor.AQUA + "Update check started.");
             return true;
+        }
+
+        @Override
+        public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+            List<String> completions = new ArrayList<>();
+            if (!sender.hasPermission("autoupdateplugins.manage")) {
+                return completions;
+            }
+            if (args.length == 1) {
+                for (String sub : new String[]{"add", "remove", "enable", "disable"}) {
+                    if (sub.startsWith(args[0].toLowerCase(Locale.ROOT))) completions.add(sub);
+                }
+            } else if (args.length == 2 && !"add".equalsIgnoreCase(args[0])) {
+                return listCommands.onTabComplete(sender, command, alias, args);
+            }
+            return completions;
         }
     }
 

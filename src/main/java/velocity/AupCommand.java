@@ -262,9 +262,11 @@ public class AupCommand implements SimpleCommand {
 
     private void addPlugin(CommandSource source, String name, String link) {
         try {
-            List<String> lines = Files.readAllLines(listFile.toPath(), StandardCharsets.UTF_8);
-            lines.add(name + ": " + link);
-            Files.write(listFile.toPath(), lines, StandardCharsets.UTF_8);
+            String error = ListEntryLoader.addEntry(listFile, name, link);
+            if (error != null) {
+                source.sendMessage(error(error));
+                return;
+            }
             source.sendMessage(success("Added " + name));
         } catch (IOException e) {
             source.sendMessage(error("Failed to add plugin: " + e.getMessage()));
@@ -283,11 +285,8 @@ public class AupCommand implements SimpleCommand {
             Iterator<String> it = lines.iterator();
             while (it.hasNext()) {
                 String line = it.next();
-                String trimmed = line.trim();
-                boolean commented = trimmed.startsWith("#");
-                String compare = commented ? trimmed.substring(1).trim() : trimmed;
                 for (String name : names) {
-                    if (compare.startsWith(name + ":")) {
+                    if (name.equals(ListEntryLoader.entryName(line))) {
                         it.remove();
                         changed = true;
                         break;
@@ -337,11 +336,9 @@ public class AupCommand implements SimpleCommand {
             boolean changed = false;
             for (int i = 0; i < lines.size(); i++) {
                 String line = lines.get(i);
-                String trimmed = line.trim();
-                boolean commented = trimmed.startsWith("#");
-                String compare = commented ? trimmed.substring(1).trim() : trimmed;
+                boolean commented = line.trim().startsWith("#");
                 for (String name : names) {
-                    if (compare.startsWith(name + ":")) {
+                    if (name.equals(ListEntryLoader.entryName(line))) {
                         if (enable && commented) {
                             lines.set(i, ListEntryLoader.uncommentLine(line));
                             changed = true;

@@ -9,7 +9,7 @@ description: Automatically updates any spigot plugin
 commands:
   update:
     description: Update all plugins in list.yml!
-    usage: /update
+    usage: /update [add <name> <link> | remove <name> | enable <name> | disable <name>]
     permission: autoupdateplugins.update
     default: op
   aup:
