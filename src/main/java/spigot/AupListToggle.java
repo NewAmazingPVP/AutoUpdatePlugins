@@ -65,7 +65,7 @@ final class AupListToggle {
             for (int i = 0; i < changedLines.size(); i++) {
                 String line = changedLines.get(i);
                 ParsedLine parsed = parseLine(line);
-                if (parsed == null) {
+                if (parsed == null || ListEntryLoader.entryName(line) == null) {
                     continue;
                 }
 

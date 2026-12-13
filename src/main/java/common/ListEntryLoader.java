@@ -48,6 +48,7 @@ public final class ListEntryLoader {
             String lineWithIndent = normalizedRaw.substring(Math.min(indent, normalizedRaw.length()));
             boolean enabled = true;
             if (lineWithIndent.startsWith("#")) {
+                if (entryName(normalizedRaw) == null) continue;
                 enabled = false;
                 String commented = lineWithIndent.substring(1);
                 int commentedIndent = leadingIndent(commented);
@@ -171,9 +172,53 @@ public final class ListEntryLoader {
         return false;
     }
 
+    public static String entryName(String rawLine) {
+        if (rawLine == null) return null;
+        String line = stripBom(rawLine).trim();
+        boolean commented = line.startsWith("#");
+        if (commented) line = line.substring(1).trim();
+        if (line.startsWith("#")) return null;
+        int idx = line.indexOf(':');
+        if (idx <= 0) return null;
+        String name = line.substring(0, idx).trim();
+        if (name.isEmpty()) return null;
+        if (commented) {
+            String value = normalizeValue(line.substring(idx + 1));
+            if (!name.matches("\\S+") || !(value.isEmpty() || isHttpLink(value))) return null;
+        }
+        return name;
+    }
+
+    public static String addEntry(File listFile, String name, String link) throws IOException {
+        if (name == null || !name.matches("[^\\s:#]+")) {
+            return "Invalid name: spaces, ':' and '#' are not allowed.";
+        }
+        if (link == null || !isHttpLink(normalizeValue(link))) {
+            return "Invalid link: it must start with http:// or https://";
+        }
+        LoadedList loaded = loadList(listFile);
+        for (String existing : loaded.entries.keySet()) {
+            if (existing.equalsIgnoreCase(name)) {
+                return existing + " already exists in list.yml (possibly disabled).";
+            }
+        }
+        List<String> lines = Files.readAllLines(listFile.toPath(), StandardCharsets.UTF_8);
+        lines.add(name + ": " + link.trim());
+        Files.write(listFile.toPath(), lines, StandardCharsets.UTF_8);
+        return null;
+    }
+
+    private static boolean isHttpLink(String value) {
+        String lower = value.toLowerCase(java.util.Locale.ROOT);
+        return lower.startsWith("http://") || lower.startsWith("https://");
+    }
+
     public static String uncommentLine(String line) {
         if (line == null) {
             return null;
+        }
+        if (line.startsWith("\uFEFF")) {
+            return "\uFEFF" + uncommentLine(line.substring(1));
         }
         int indent = leadingIndent(line);
         if (indent >= line.length() || line.charAt(indent) != '#') {
@@ -190,6 +235,9 @@ public final class ListEntryLoader {
     public static String commentLine(String line) {
         if (line == null) {
             return null;
+        }
+        if (line.startsWith("\uFEFF")) {
+            return "\uFEFF" + commentLine(line.substring(1));
         }
         int indent = leadingIndent(line);
         if (indent < line.length() && line.charAt(indent) == '#') {

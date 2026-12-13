@@ -1,5 +1,6 @@
 package bungeecord;
 
+import net.md_5.bungee.api.plugin.TabExecutor;
 import common.*;
 import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.CommandSender;
@@ -47,8 +48,9 @@ public final class BungeeUpdate extends Plugin {
         myFile = new File(dataFolder, "list.yml");
         ensureListFileWithExample(myFile);
         periodUpdatePlugins();
-        ProxyServer.getInstance().getPluginManager().registerCommand(this, new UpdateCommand());
-        ProxyServer.getInstance().getPluginManager().registerCommand(this, new AupCommand(pluginUpdater, myFile, cfgMgr, this::reloadPluginConfig, this::runInstallAllWithRestart, Runnable::run));
+        AupCommand aup = new AupCommand(pluginUpdater, myFile, cfgMgr, this::reloadPluginConfig, this::runInstallAllWithRestart, Runnable::run);
+        ProxyServer.getInstance().getPluginManager().registerCommand(this, new UpdateCommand(aup));
+        ProxyServer.getInstance().getPluginManager().registerCommand(this, aup);
     }
 
     private void ensureListFileWithExample(File file) {
@@ -660,14 +662,44 @@ public final class BungeeUpdate extends Plugin {
     }
 
     @SuppressWarnings("unchecked")
-    public class UpdateCommand extends Command {
+    public class UpdateCommand extends Command implements TabExecutor {
 
-        public UpdateCommand() {
+        private final AupCommand listCommands;
+
+        UpdateCommand(AupCommand listCommands) {
             super("update", "autoupdateplugins.update");
+            this.listCommands = listCommands;
+        }
+
+        @Override
+        public Iterable<String> onTabComplete(CommandSender sender, String[] args) {
+            List<String> completions = new java.util.ArrayList<>();
+            if (!sender.hasPermission("autoupdateplugins.manage")) {
+                return completions;
+            }
+            if (args.length == 1) {
+                for (String sub : new String[]{"add", "remove", "enable", "disable"}) {
+                    if (sub.startsWith(args[0].toLowerCase(java.util.Locale.ROOT))) completions.add(sub);
+                }
+            } else if (args.length == 2 && !"add".equalsIgnoreCase(args[0])) {
+                return listCommands.onTabComplete(sender, args);
+            }
+            return completions;
         }
 
         @Override
         public void execute(CommandSender sender, String[] args) {
+            if (args.length > 0) {
+                String sub = args[0].toLowerCase(java.util.Locale.ROOT);
+                boolean valid = "add".equals(sub) ? args.length >= 3
+                        : java.util.Arrays.asList("remove", "enable", "disable").contains(sub) && args.length == 2;
+                if (valid) {
+                    listCommands.execute(sender, args);
+                } else {
+                    sender.sendMessage(ChatColor.RED + "Usage: /update [add <name> <link> | remove <name> | enable <name> | disable <name>]");
+                }
+                return;
+            }
             if (pluginUpdater.isUpdating()) {
                 sender.sendMessage(ChatColor.RED + "An update is already in progress. Please wait.");
                 return;

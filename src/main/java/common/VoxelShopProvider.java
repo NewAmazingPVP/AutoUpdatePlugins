@@ -32,7 +32,7 @@ final class VoxelShopProvider {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_REDIRECTS = 5;
     private static final int MAX_JSON_BYTES = 4 * 1024 * 1024;
-    private static final Pattern RESOURCE_SLUG = Pattern.compile("^/resource/[^/]+\\.(\\d+)(?:/.*)?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RESOURCE_SLUG = Pattern.compile("^/(?:resource|r|product)/[^/]+\\.(\\d+)(?:/.*)?$", Pattern.CASE_INSENSITIVE);
     private static final Pattern RESOURCE_ID = Pattern.compile("^/resource/(\\d+)(?:/.*)?$", Pattern.CASE_INSENSITIVE);
     private static final Pattern PRODUCT_ID = Pattern.compile("^/product/(\\d+)(?:/.*)?$", Pattern.CASE_INSENSITIVE);
     private static final Pattern SHORT_ID = Pattern.compile("^/r/(\\d+)(?:/.*)?$", Pattern.CASE_INSENSITIVE);

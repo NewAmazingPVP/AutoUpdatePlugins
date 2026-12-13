@@ -6,7 +6,7 @@ description: Automatically updates any bungee plugin
 commands:
   update:
     description: Update all plugins in list.yml!
-    usage: /update
+    usage: /update [add <name> <link> | remove <name> | enable <name> | disable <name>]
     permission: autoupdateplugins.update
     permission-message: You don't have the permission <permission>
   baup:
